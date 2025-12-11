@@ -1,3 +1,5 @@
+#define _WIN32_WINNT 0x0601  // Windows 7 or later
+#include <windows.h>
 #include <FL/Fl.H>
 #include <FL/Fl_Double_Window.H>
 #include <FL/Fl_Input.H>
@@ -8,6 +10,7 @@
 #include <FL/fl_ask.H>
 #include <FL/Fl_Box.H>
 #include <FL/fl_draw.H>
+#include <iostream>
 
 #include "RecipeDatabase.h"
 #include "RecipeMatcher.h"
@@ -278,7 +281,7 @@ public:
             }
             if (gui->browserResults->size() > 0) {
                 gui->browserResults->select(1);
-                cb_select_recipe(nullptr, gui);
+                gui->browserResults->do_callback();  // This will trigger the callback with the correct widget
             }
         }
     }
@@ -286,23 +289,36 @@ public:
     static void cb_select_recipe(Fl_Widget* w, void* data) {
         RecipeGUI* gui = (RecipeGUI*)data;
         int index = gui->browserResults->value();
+        std::cout << "Recipe selected: " << index << std::endl;
+        
         if (index > 0 && index <= (int)gui->currentResults.size()) {
             const auto& match = gui->currentResults[index - 1];
+            std::cout << "Recipe found: " << match.recipe->name << std::endl;
+            
             std::string text = "RECIPE: " + match.recipe->name + "\n\n";
-            text += "INSTRUCTIONS:\n" + match.recipe->instructions + "\n\n";
             text += "INGREDIENTS:\n";
-            for(const auto& ing : match.recipe->ingredients) text += " - " + ing + "\n";
+            for(const auto& ing : match.recipe->ingredients) 
+                text += " - " + ing + "\n";
+            
+            text += "\nINSTRUCTIONS:\n" + match.recipe->instructions + "\n\n";
             
             if (!match.missingIngredients.empty()) {
-                text += "\n[!] MISSING:\n";
-                for(const auto& m : match.missingIngredients) text += " [x] " + m + "\n";
+                text += "MISSING INGREDIENTS:\n";
+                for(const auto& m : match.missingIngredients) 
+                    text += " [x] " + m + "\n";
             } else {
-                text += "\n[+] You have all ingredients!\n";
+                text += "[+] You have all ingredients!\n";
             }
+            
+            std::cout << "Setting text buffer with: " << text.length() << " characters" << std::endl;
+            gui->bufferDetails->text(text.c_str());
+            gui->displayDetails->redraw();
+            Fl::check();
+        } else {
+            std::cerr << "Invalid recipe index: " << index << std::endl;
+        }
+    }
 };
-
-#include <windows.h>  // For Windows API functions
-#include <iostream>   // For console output
 
 int main(int argc, char **argv) {
     // Initialize FLTK
@@ -312,7 +328,7 @@ int main(int argc, char **argv) {
     if (AllocConsole()) {
         FILE* f;
         freopen_s(&f, "CONOUT$", "w", stdout);
-        SetConsoleTitle(L"Debug Console");
+        SetConsoleTitleA("Debug Console");
         SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), 
                               FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE);
     }
